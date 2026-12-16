@@ -69,9 +69,11 @@ impl Context {
         self.under_pointer() != hot
     }
 
-    /// Returns whether motion of the pointer asks for a frame: the hover changed, a button is
-    /// held, or the pointer is over a [`canvas`](crate::Ui::canvas) or
-    /// [`custom_area`](crate::Ui::custom_area) that [tracks it](crate::Element::track_pointer).
+    /// Returns whether motion of the pointer asks for a frame: the hover changed, a primary or
+    /// middle button is held, or the pointer is over a widget that tracks it via
+    /// [`Element::track_pointer`](crate::Element::track_pointer),
+    /// [`Canvas::track_pointer`](crate::Canvas::track_pointer), or
+    /// [`Ui::track_pointer`](crate::Ui::track_pointer).
     ///
     /// # Examples
     ///
@@ -95,7 +97,7 @@ impl Context {
     /// # }
     /// ```
     pub fn pointer_moved(&self) -> bool {
-        self.hover_changed() || self.input.down || self.pointer_tracked
+        self.hover_changed() || self.input.down || self.input.middle_down || self.pointer_tracked
     }
 
     /// The widget under the pointer, the decoration in it the pointer is on, the vertical and
@@ -368,7 +370,7 @@ impl Context {
     /// the edge, where the system keeps sending its moves: its last point stays, so that drag
     /// selection and edge autoscroll go on until the release, and nothing out there is hovered.
     pub(crate) fn pointer_left(&mut self) {
-        if self.input.down || self.drag.is_some() || self.moves_window {
+        if self.input.down || self.input.middle_down || self.drag.is_some() || self.moves_window {
             self.pointer_outside = true;
         } else {
             self.input.pointer = None;
@@ -678,6 +680,25 @@ mod tests {
 
         // Its button let go elsewhere, the pointer leaves with nothing to hold it.
         ctx.input.down = false;
+        ctx.pointer_left();
+        assert_eq!(ctx.input.pointer, None);
+    }
+
+    #[test]
+    fn a_middle_press_keeps_the_pointer_past_the_edge_and_requests_frames() {
+        let mut ctx = Context::new(Theme::light());
+        ctx.input.pointer = Some((120.0, 80.0));
+        ctx.input.middle_down = true;
+        assert!(ctx.pointer_moved(), "middle-button drag requests redraws");
+        ctx.pointer_left();
+        assert_eq!(
+            ctx.input.pointer,
+            Some((120.0, 80.0)),
+            "a middle-button drag goes on past the edge"
+        );
+        assert!(ctx.pointer_outside);
+
+        ctx.input.middle_down = false;
         ctx.pointer_left();
         assert_eq!(ctx.input.pointer, None);
     }

@@ -316,3 +316,45 @@ fn an_area_that_tracks_the_pointer_asks_for_a_frame_on_every_move() {
     harness.move_to((at.0 + 16.0, at.1));
     assert!(!harness.ctx.pointer_moved());
 }
+
+#[test]
+fn ui_track_pointer_and_middle_drag_ask_for_a_frame_on_every_move() {
+    struct ResponseTracker {
+        tracked: bool,
+        rect: Rect,
+    }
+
+    impl App for ResponseTracker {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let resp = ui.custom_area(0, 200, 100).response();
+            if self.tracked {
+                ui.track_pointer(&resp);
+            }
+            self.rect = resp.rect();
+        }
+
+        fn paint(&mut self, _tag: u32, _frame: &mut Frame<'_>, _rect: Rect) {}
+    }
+
+    let mut harness = window(ResponseTracker {
+        tracked: true,
+        rect: Rect::default(),
+    });
+    harness.frame();
+    let at = rect_center(harness.app.rect);
+    harness.move_to(at);
+    assert!(harness.ctx.pointer_moved());
+    harness.move_to((at.0 + 6.0, at.1 + 3.0));
+    assert!(harness.ctx.pointer_moved());
+
+    harness.app.tracked = false;
+    harness.frame();
+    harness.move_to((at.0 + 12.0, at.1));
+    assert!(!harness.ctx.pointer_moved());
+
+    // Middle-button drag requests frames even without hover tracking.
+    harness.ctx.input.middle_down = true;
+    harness.move_to((at.0 + 18.0, at.1));
+    assert!(harness.ctx.pointer_moved());
+    harness.ctx.input.middle_down = false;
+}

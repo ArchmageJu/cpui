@@ -633,6 +633,26 @@ impl<'a> Ui<'a> {
         self.ctx.grabbers.push(response.id);
     }
 
+    /// Requests a frame on every move of the pointer while hovering `response`.
+    ///
+    /// For [`Ui::canvas`] and [`Ui::custom_area`], prefer chaining `.track_pointer()` directly;
+    /// this helper also works with any widget response after it is declared.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use cpui::Sizing;
+    /// # cpui::doctest::show(move |ui| {
+    /// let area = ui.custom_area(0, Sizing::FILL, 100).response();
+    /// ui.track_pointer(&area);
+    /// # });
+    /// ```
+    pub fn track_pointer(&mut self, response: &Response) {
+        if response.hovered() {
+            self.ctx.pointer_tracked = true;
+        }
+    }
+
     /// Focuses the widget of `response` (this or the previous frame) and scrolls it into view.
     ///
     /// Takes effect this frame. Widgets that cannot take focus ignore it, including disabled
