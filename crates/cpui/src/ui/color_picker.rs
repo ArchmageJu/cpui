@@ -39,6 +39,7 @@ pub struct ColorPicker<'v> {
     value: &'v mut Color,
     alpha: bool,
     presets: &'v [Color],
+    add_preset: Option<(&'v str, &'v mut Option<Color>)>,
 }
 
 impl<'a> Ui<'a> {
@@ -66,6 +67,7 @@ impl<'a> Ui<'a> {
             value,
             alpha: false,
             presets: &[],
+            add_preset: None,
         };
         Element::new(self, picker)
     }
@@ -101,6 +103,26 @@ impl<'u> Element<'u, '_, ColorPicker<'u>> {
     /// ```
     pub fn presets(self, colors: &'u [Color]) -> Self {
         self.with(|c| c.presets = colors)
+    }
+
+    /// Shows a button inside the color picker panel to save the currently chosen color as a
+    /// preset; when clicked, writes the active color into `added`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use cpui::Color;
+    /// # let mut color = Color::hex(0x2563eb);
+    /// # let presets = [Color::hex(0xdc2626)];
+    /// # let mut added = None;
+    /// # cpui::doctest::show(move |ui| {
+    /// ui.color_picker(&mut color)
+    ///     .presets(&presets)
+    ///     .on_add_preset("Save preset", &mut added);
+    /// # });
+    /// ```
+    pub fn on_add_preset(self, label: &'u str, added: &'u mut Option<Color>) -> Self {
+        self.with(|c| c.add_preset = Some((label, added)))
     }
 }
 
@@ -362,6 +384,7 @@ impl Widget for ColorPicker<'_> {
             value,
             alpha,
             presets,
+            add_preset,
         } = self;
         let t = ui.ctx.theme;
         let before = *value;
@@ -551,6 +574,25 @@ impl Widget for ColorPicker<'_> {
                                 }
                             }
                         });
+                    }
+
+                    if let Some((add_label, added_slot)) = add_preset {
+                        let active_color = state.color().alpha(opacity);
+                        let active_key = key(active_color);
+                        let active_alpha = byte(opacity);
+                        let already_present = presets.iter().any(|&p| {
+                            key(p) == active_key && (!alpha || byte(p.a) == active_alpha)
+                        });
+                        if ui
+                            .button(add_label)
+                            .outline()
+                            .small()
+                            .w(AREA.0)
+                            .disabled(already_present)
+                            .clicked()
+                        {
+                            *added_slot = Some(active_color);
+                        }
                     }
 
                     if touched {
