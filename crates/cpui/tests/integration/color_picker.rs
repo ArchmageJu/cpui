@@ -183,3 +183,73 @@ fn the_opacity_bar_steps_by_a_percent() {
     assert_eq!(harness.app.0.a, 0.0);
     assert_eq!(opacity(&harness), Some(0.0));
 }
+
+#[test]
+fn on_add_preset_saves_the_active_color_and_disables_duplicates() {
+    struct CustomPresets {
+        color: Color,
+        alpha: bool,
+        presets: Vec<Color>,
+        added: Option<Color>,
+    }
+
+    impl App for CustomPresets {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            ui.container(Style::column().p(20)).children(|ui| {
+                let mut added = None;
+                let mut picker = ui.color_picker(&mut self.color);
+                if self.alpha {
+                    picker = picker.alpha();
+                }
+                picker.presets(&self.presets).on_add_preset("Save preset", &mut added);
+                if let Some(saved) = added {
+                    self.added = Some(saved);
+                    self.presets.push(saved);
+                }
+            });
+        }
+    }
+
+    let mut harness = sized(
+        CustomPresets {
+            color: Color::hex(0x2563eb),
+            alpha: false,
+            presets: vec![Color::hex(0xdc2626)],
+            added: None,
+        },
+        400.0,
+        400.0,
+    );
+    harness.click_at(harness.only(Role::ComboBox).center());
+    harness.frame();
+
+    let save = harness.get(Role::Button, "Save preset");
+    assert!(!save.node.is_disabled());
+    harness.click_at(save.center());
+    harness.frame();
+    assert_eq!(harness.app.added.map(rgb), Some(0x2563eb));
+    assert_eq!(harness.app.presets.len(), 2);
+
+    // Once saved, the active color matches an existing preset and the button disables.
+    let save = harness.get(Role::Button, "Save preset");
+    assert!(save.node.is_disabled());
+
+    // With alpha enabled, the same RGB at a different opacity is treated as a distinct preset.
+    harness.app.alpha = true;
+    harness.app.color = Color::hex(0x2563eb).alpha(0.5);
+    harness.app.added = None;
+    harness.frame();
+    let save = harness.get(Role::Button, "Save preset");
+    assert!(!save.node.is_disabled());
+    harness.click_at(save.center());
+    harness.frame();
+    assert_eq!(harness.app.presets.len(), 3);
+    assert!(
+        harness
+            .app
+            .added
+            .is_some_and(|c| rgb(c) == 0x2563eb && (c.a - 0.5).abs() < 0.02),
+        "{:?}",
+        harness.app.added
+    );
+}
