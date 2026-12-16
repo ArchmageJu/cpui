@@ -358,3 +358,50 @@ fn ui_track_pointer_and_middle_drag_ask_for_a_frame_on_every_move() {
     assert!(harness.ctx.pointer_moved());
     harness.ctx.input.middle_down = false;
 }
+
+#[test]
+fn set_custom_revision_repaints_a_custom_area_in_the_same_frame() {
+    struct SameFrameArea {
+        revision: u64,
+        paints: u32,
+        painted_revision: u64,
+        rect: Rect,
+    }
+
+    impl App for SameFrameArea {
+        fn ui(&mut self, ui: &mut Ui<'_>) {
+            let area = ui.custom_area(0, 120, 80).opaque().revision(self.revision).response();
+            self.rect = area.rect();
+            if area.clicked() {
+                self.revision += 1;
+                ui.set_custom_revision(&area, self.revision);
+            }
+        }
+
+        fn paint(&mut self, _tag: u32, _frame: &mut Frame<'_>, _rect: Rect) {
+            self.paints += 1;
+            self.painted_revision = self.revision;
+        }
+    }
+
+    let mut harness = window(SameFrameArea {
+        revision: 1,
+        paints: 0,
+        painted_revision: 0,
+        rect: Rect::default(),
+    });
+    harness.frame();
+    assert_eq!(harness.app.paints, 1);
+    assert_eq!(harness.app.painted_revision, 1);
+
+    // Unchanged revision skips repainting.
+    harness.frame();
+    assert_eq!(harness.app.paints, 1);
+
+    // Updating the revision from the click handler repaints on the release frame itself.
+    let at = rect_center(harness.app.rect);
+    harness.click_at(at);
+    assert_eq!(harness.app.revision, 2);
+    assert_eq!(harness.app.paints, 2);
+    assert_eq!(harness.app.painted_revision, 2);
+}

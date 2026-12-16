@@ -89,6 +89,33 @@ impl<'a> Ui<'a> {
     ) -> Element<'_, 'a, CustomArea> {
         Element::new(self, CustomArea::new(tag, width.into(), height.into()))
     }
+
+    /// Updates the revision of a [`Ui::custom_area`] declared earlier in the same frame.
+    ///
+    /// Event handlers that inspect the returned [`Response`] can call this after updating state
+    /// so damage tracking repaints on the current frame instead of waiting for the next event.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use cpui::Sizing;
+    /// # let mut version = 1_u64;
+    /// # cpui::doctest::show(move |ui| {
+    /// let area = ui.custom_area(0, Sizing::FILL, 120).revision(version).response();
+    /// if area.clicked() {
+    ///     version += 1;
+    ///     ui.set_custom_revision(&area, version);
+    /// }
+    /// # });
+    /// ```
+    pub fn set_custom_revision(&mut self, response: &Response, revision: u64) {
+        if let Some(&(_, node)) = self.ctx.widgets.iter().rev().find(|&&(id, _)| id == response.id)
+            && let Some(Content::Custom { revision: slot, .. }) =
+                self.ctx.elements.get_mut(node as usize)
+        {
+            *slot = Some(revision);
+        }
+    }
 }
 
 /// An area drawn by [`crate::App::paint`]; created by [`Ui::custom_area`].
