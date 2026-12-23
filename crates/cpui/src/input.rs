@@ -794,6 +794,8 @@ pub struct Input {
     pub shift: bool,
     /// Command (macOS) or Control held, which toggles rows in a multiple selection.
     pub command: bool,
+    /// Alt (Option on macOS) held.
+    pub alt: bool,
     /// Key presses, including those also in `keys` and `text`.
     pub shortcuts: Vec<Shortcut>,
     /// Typed or committed text.
